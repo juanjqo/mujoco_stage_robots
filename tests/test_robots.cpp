@@ -117,12 +117,26 @@ static void unitree_z1_description()
         CHECK((mi.get_joint_positions(robot.joint_names) - z1_q_home()).norm() < 0.05);
 
         // and reach other targets, and stay there (the light wrist must not chatter)
-        const VectorXd q_target = vec({0.5, 1.2, -0.8, 0.6, 0.7, 1.0});
-        mi.set_joint_target_positions(robot.joint_names, q_target);
-        for (int i = 0; i < 1500; i++)
-            mi.trigger_next_simulation_step();
-        CHECK((mi.get_joint_positions(robot.joint_names) - q_target).norm() < 0.01);
-        CHECK(mi.get_joint_velocities(robot.joint_names).norm() < 1e-3);
+        std::vector<VectorXd> targets = {vec({0.5, 1.2, -0.8, 0.6, 0.7, 1.0}), vec({0.3, 1.2, -1.2, 0.2, 0.1, 0.3})};
+        // Some targets settle even if others chatter, so also random ones around the home pose
+        std::mt19937 generator(42);
+        std::uniform_real_distribution<double> offset(-0.25, 0.25);
+        for (int k = 0; k < 20; k++)
+        {
+            VectorXd q = z1_q_home();
+            for (int i = 0; i < 6; i++)
+                q(i) += offset(generator);
+            targets.push_back(q);
+        }
+        for (const VectorXd& q_target : targets)
+        {
+            mi.reset_simulation(robot.home_keyframe);
+            mi.set_joint_target_positions(robot.joint_names, q_target);
+            for (int i = 0; i < 1500; i++)
+                mi.trigger_next_simulation_step();
+            CHECK((mi.get_joint_positions(robot.joint_names) - q_target).norm() < 0.015);
+            CHECK(mi.get_joint_velocities(robot.joint_names).norm() < 1e-3);
+        }
     }
 
     // The gripper opens

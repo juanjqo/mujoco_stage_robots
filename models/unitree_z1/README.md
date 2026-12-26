@@ -28,9 +28,11 @@ commit `62ab00f2bc44f6f20c1c9b7a13f3fb1dd41a4e35`: `z1.xml`, `z1_gripper.xml`, `
 - Added the site `end_effector` to `link06`, at the flange (without the gripper) or at the tip of the
   gripper, with its z axis along the last joint, so that its pose is the forward kinematics of
   `UnitreeZ1Robot::kinematics()`.
-- Added `armature="0.01"` to the joints (the inertia of the geared motors). Without it, with the timestep
-  of 0.002 s, the stiff position actuators (gain 1000) of the light joints chatter instead of moving:
-  joint6, joint5 without the gripper, and jointGripper, which never opened.
+- Added `armature="0.1"` to the joints (the inertia of the geared motors, an assumed value: it is not in the
+  URDF), as in the UR3e. With less, with the timestep of 0.002 s, the stiff position actuators (gain 1000,
+  damping `kv` = 100) saturate, and the light joints chatter instead of reaching some of their targets: joint1,
+  joint5, joint6 and jointGripper. The inertia must be at least `kv*timestep/2` = 0.1 kg·m². It also applies to the
+  velocity and torque variants.
 - Split each model into the robot (`z1_robot.xml`, `z1_gripper_robot.xml`) and its actuators, and added
   the velocity and torque variants, with the velocity limit (`velocityMax`) and the torque limits
   (`torqueMax`) of the URDF of Unitree. The position variants (`z1.xml`, `z1_gripper.xml`) have the

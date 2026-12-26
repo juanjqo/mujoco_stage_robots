@@ -9,9 +9,9 @@
 
   <default>
     <default class="z1">
-      <!-- Added (cpp-interface-mujoco): armature, the inertia of the geared motors. Without it, the
-           position actuators make the light wrist and gripper chatter instead of moving. -->
-      <joint damping="1" frictionloss="1" armature="0.01"/>
+      <!-- Added (cpp-interface-mujoco): armature, the inertia of the geared motors. With less, the
+           position actuators make the light joints chatter instead of moving (see README.md). -->
+      <joint damping="1" frictionloss="1" armature="0.1"/>
       <general biastype="affine" gainprm="1000" biasprm="0 -1000 -100" forcerange="-30 30"/>
       <default class="visual">
         <geom type="mesh" group="2" contype="0" conaffinity="0"/>
