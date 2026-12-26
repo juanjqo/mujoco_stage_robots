@@ -19,7 +19,7 @@ cmake_minimum_required(VERSION 3.22...3.28)
 option(BUILD_SHARED_LIBS "Build using shared libraries" ON)
 
 project(dqrobotics-interface-mujoco-robots
-        VERSION 1.1
+        VERSION 1.1.1
         DESCRIPTION "Models of real robots (MuJoCo) and their kinematics (DQ Robotics) for cpp-interface-mujoco."
         HOMEPAGE_URL "https://github.com/juanjqo/cpp-interface-mujoco-robots"
         LANGUAGES CXX)
