@@ -1,27 +1,27 @@
 #---------------------------------------------------------------------------------------------------
-# cpp-interface-mujoco-robots: models of real robots for cpp-interface-mujoco, each with a class that
+# mujoco_stage_robots: models of real robots for mujoco_stage, each with a class that
 # gives its MuJoCo model (embedded in the library: no files needed at runtime), the names needed to
 # use it, and its DQ Robotics kinematics.
 #
-# Needs cpp-interface-mujoco (https://github.com/juanjqo/cpp-interface-mujoco), installed. Build and
+# Needs mujoco_stage (https://github.com/juanjqo/mujoco_stage), installed. Build and
 # install (from the root of this repository):
-#   cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=<prefix of cpp-interface-mujoco>
+#   cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=<prefix of mujoco_stage>
 #   cmake --build build -j$(nproc)
 #   ctest --test-dir build --output-on-failure
 #   sudo cmake --install build
 #
 # Then, in another CMake project:
-#   find_package(dqrobotics-interface-mujoco-robots REQUIRED)
-#   target_link_libraries(my_app PRIVATE dqrobotics_extensions::interface-mujoco-robots)
+#   find_package(mujoco_stage_robots REQUIRED)
+#   target_link_libraries(my_app PRIVATE mujoco_stage_robots::mujoco_stage_robots)
 #---------------------------------------------------------------------------------------------------
 
 cmake_minimum_required(VERSION 3.22...3.28)
 option(BUILD_SHARED_LIBS "Build using shared libraries" ON)
 
-project(dqrobotics-interface-mujoco-robots
-        VERSION 1.1.1
-        DESCRIPTION "Models of real robots (MuJoCo) and their kinematics (DQ Robotics) for cpp-interface-mujoco."
-        HOMEPAGE_URL "https://github.com/juanjqo/cpp-interface-mujoco-robots"
+project(mujoco_stage_robots
+        VERSION 2.0.0
+        DESCRIPTION "Models of real robots (MuJoCo) and their kinematics (DQ Robotics) for mujoco_stage."
+        HOMEPAGE_URL "https://github.com/juanjqo/mujoco_stage_robots"
         LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -33,13 +33,13 @@ if(PROJECT_IS_TOP_LEVEL AND NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYP
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
-option(DQ_MUJOCO_ROBOTS_BUILD_EXAMPLES "Build the examples" ${PROJECT_IS_TOP_LEVEL})
-option(DQ_MUJOCO_ROBOTS_BUILD_TESTS "Build the tests" ${PROJECT_IS_TOP_LEVEL})
+option(MUJOCO_STAGE_ROBOTS_BUILD_EXAMPLES "Build the examples" ${PROJECT_IS_TOP_LEVEL})
+option(MUJOCO_STAGE_ROBOTS_BUILD_TESTS "Build the tests" ${PROJECT_IS_TOP_LEVEL})
 
 include(GNUInstallDirs)
 
-# The interface, and dq_mujoco_embed_model()
-find_package(dqrobotics-interface-mujoco 1.1 REQUIRED)
+# mujoco_stage, and mujoco_stage_embed_model()
+find_package(mujoco_stage 2.0 REQUIRED)
 
 #---------------------------------------------------------------------------------------------------
 # Library
@@ -47,7 +47,7 @@ find_package(dqrobotics-interface-mujoco 1.1 REQUIRED)
 # To add a robot:
 #   1. put its model in models/<robot>/ (main XML directly in that directory, assets below it), with
 #      its LICENSE and a README.md with its source and the changes made to it
-#   2. embed it with dq_mujoco_embed_model() below, and add its directory to ROBOT_MODELS
+#   2. embed it with mujoco_stage_embed_model() below, and add its directory to ROBOT_MODELS
 #   3. add include/.../robots/<Robot>Robot.h and src/<Robot>Robot.cpp, which fill the description
 #      and give the kinematics, and tests that check that the kinematics match the model
 #---------------------------------------------------------------------------------------------------
@@ -56,8 +56,8 @@ add_library(${PROJECT_NAME}
     src/UnitreeZ1Robot.cpp
     src/UR3eRobot.cpp
 )
-add_library(dqrobotics_extensions::interface-mujoco-robots ALIAS ${PROJECT_NAME})
-set_target_properties(${PROJECT_NAME} PROPERTIES EXPORT_NAME interface-mujoco-robots)
+add_library(mujoco_stage_robots::mujoco_stage_robots ALIAS ${PROJECT_NAME})
+set_target_properties(${PROJECT_NAME} PROPERTIES EXPORT_NAME mujoco_stage_robots)
 
 set(ROBOT_MODELS unitree_b1 unitree_z1 universal_robots_ur3e)
 set(MODELS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/models)
@@ -66,7 +66,7 @@ set(MODELS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/models)
 # b1_torque.xml, as more assets), sharing the robot (b1_robot.xml) and the meshes
 file(GLOB unitree_b1_meshes RELATIVE ${MODELS_DIR}/unitree_b1
      CONFIGURE_DEPENDS ${MODELS_DIR}/unitree_b1/assets/*.obj)
-dq_mujoco_embed_model(${PROJECT_NAME}
+mujoco_stage_embed_model(${PROJECT_NAME}
     FUNCTION  unitree_b1
     DIRECTORY ${MODELS_DIR}/unitree_b1
     MAIN      b1.xml
@@ -76,7 +76,7 @@ dq_mujoco_embed_model(${PROJECT_NAME}
 # robots they include (z1_robot.xml and z1_gripper_robot.xml) and the meshes
 file(GLOB unitree_z1_meshes RELATIVE ${MODELS_DIR}/unitree_z1
      CONFIGURE_DEPENDS ${MODELS_DIR}/unitree_z1/assets/*.stl)
-dq_mujoco_embed_model(${PROJECT_NAME}
+mujoco_stage_embed_model(${PROJECT_NAME}
     FUNCTION  unitree_z1
     DIRECTORY ${MODELS_DIR}/unitree_z1
     MAIN      z1_gripper.xml
@@ -87,7 +87,7 @@ dq_mujoco_embed_model(${PROJECT_NAME}
 # sharing the robot (ur3e_robot.xml) and the meshes
 file(GLOB universal_robots_ur3e_meshes RELATIVE ${MODELS_DIR}/universal_robots_ur3e
      CONFIGURE_DEPENDS ${MODELS_DIR}/universal_robots_ur3e/assets/*.obj)
-dq_mujoco_embed_model(${PROJECT_NAME}
+mujoco_stage_embed_model(${PROJECT_NAME}
     FUNCTION  universal_robots_ur3e
     DIRECTORY ${MODELS_DIR}/universal_robots_ur3e
     MAIN      ur3e.xml
@@ -98,8 +98,8 @@ target_include_directories(${PROJECT_NAME} PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
-# Public: the descriptions are loaded with DQ_MujocoInterface
-target_link_libraries(${PROJECT_NAME} PUBLIC dqrobotics_extensions::interface-mujoco)
+# Public: the descriptions are loaded with Simulator
+target_link_libraries(${PROJECT_NAME} PUBLIC mujoco_stage::mujoco_stage)
 
 if(APPLE)
     set_target_properties(${PROJECT_NAME} PROPERTIES INSTALL_RPATH "@loader_path")
@@ -108,8 +108,8 @@ elseif(UNIX)
 endif()
 
 #---------------------------------------------------------------------------------------------------
-# Install: provides find_package(dqrobotics-interface-mujoco-robots) and the target
-# dqrobotics_extensions::interface-mujoco-robots
+# Install: provides find_package(mujoco_stage_robots) and the target
+# mujoco_stage_robots::mujoco_stage_robots
 #---------------------------------------------------------------------------------------------------
 include(CMakePackageConfigHelpers)
 set(CONFIG_INSTALL_DIR ${CMAKE_INSTALL_LIBDIR}/cmake/${PROJECT_NAME})
@@ -130,7 +130,7 @@ foreach(model IN LISTS ROBOT_MODELS)
 endforeach()
 
 install(EXPORT ${PROJECT_NAME}Targets
-    NAMESPACE dqrobotics_extensions::
+    NAMESPACE mujoco_stage_robots::
     DESTINATION ${CONFIG_INSTALL_DIR}
 )
 configure_package_config_file(
@@ -152,11 +152,11 @@ install(FILES
 #---------------------------------------------------------------------------------------------------
 # Examples and tests
 #---------------------------------------------------------------------------------------------------
-if(DQ_MUJOCO_ROBOTS_BUILD_EXAMPLES)
+if(MUJOCO_STAGE_ROBOTS_BUILD_EXAMPLES)
     add_subdirectory(examples)
 endif()
 
-if(DQ_MUJOCO_ROBOTS_BUILD_TESTS)
+if(MUJOCO_STAGE_ROBOTS_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
 endif()

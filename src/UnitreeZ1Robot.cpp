@@ -2,27 +2,25 @@
 SPDX-License-Identifier: LGPL-3.0-or-later
 Copyright (C) 2025-2026 Juan Jose Quiroz Omana
 
-This file is part of cpp-interface-mujoco-robots, models of real robots for cpp-interface-mujoco, an
-unofficial interface for C++17 between DQ Robotics and MuJoCo:
-https://github.com/juanjqo/cpp-interface-mujoco-robots
-It uses DQ Robotics (https://dqrobotics.github.io) but is not part of DQ Robotics.
+This file is part of mujoco_stage_robots, models of real robots for mujoco_stage:
+https://github.com/juanjqo/mujoco_stage_robots
 */
 
-#include <dqrobotics_extensions/interfaces/mujoco/robots/UnitreeZ1Robot.h>
+#include <mujoco_stage/robots/UnitreeZ1Robot.h>
 #include <dqrobotics/utils/DQ_Constants.h>
 #include <cmath>
 
-namespace DQ_robotics_extensions
-{
-
-// Generated from models/unitree_z1 by dq_mujoco_embed_model (see
+// Generated from models/unitree_z1 by mujoco_stage_embed_model (see
 // CMakeLists.txt): the model with the gripper and position actuators, z1_gripper.xml, with the
 // other variants (and the robots they include, z1_robot.xml and z1_gripper_robot.xml) as more assets,
 // so that all of them share the meshes
-namespace embedded_models
+namespace mujoco_stage::embedded_models
 {
-DQ_MujocoModel unitree_z1();
+Model unitree_z1();
 }
+
+namespace mujoco_stage::robots
+{
 
 /**
  * @brief The MuJoCo model of the Unitree Z1 and the names needed to use it.
@@ -31,7 +29,7 @@ DQ_MujocoModel unitree_z1();
  *        ACTUATORS::TORQUE. The gripper always has a position actuator.
  * @return The description. Its model is embedded in the library, so no files are needed.
  */
-DQ_MujocoRobotDescription UnitreeZ1Robot::description(const GRIPPER& gripper, const ACTUATORS& actuators)
+RobotDescription UnitreeZ1Robot::description(const GRIPPER& gripper, const ACTUATORS& actuators)
 {
     // The main file of the variant (z1_gripper_velocity.xml, ...), which includes its robot file
     const std::string robot_file = gripper == GRIPPER::WITH ? "z1_gripper_robot.xml" : "z1_robot.xml";
@@ -42,7 +40,7 @@ DQ_MujocoRobotDescription UnitreeZ1Robot::description(const GRIPPER& gripper, co
         main_file += "_torque";
     main_file += ".xml";
 
-    DQ_MujocoModel model = embedded_models::unitree_z1();
+    Model model = embedded_models::unitree_z1();
     if (main_file != model.name)
     {
         const auto& xml = model.assets.at(main_file);
@@ -58,7 +56,7 @@ DQ_MujocoRobotDescription UnitreeZ1Robot::description(const GRIPPER& gripper, co
         it = other_xml || gripper_mesh ? model.assets.erase(it) : std::next(it);
     }
 
-    DQ_MujocoRobotDescription robot;
+    RobotDescription robot;
     robot.model = std::move(model);
     robot.floating_base = "";  // fixed base
     robot.joint_names = {"joint1", "joint2", "joint3", "joint4", "joint5", "joint6"};

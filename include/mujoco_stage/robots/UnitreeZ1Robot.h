@@ -2,18 +2,16 @@
 SPDX-License-Identifier: LGPL-3.0-or-later
 Copyright (C) 2025-2026 Juan Jose Quiroz Omana
 
-This file is part of cpp-interface-mujoco-robots, models of real robots for cpp-interface-mujoco, an
-unofficial interface for C++17 between DQ Robotics and MuJoCo:
-https://github.com/juanjqo/cpp-interface-mujoco-robots
-It uses DQ Robotics (https://dqrobotics.github.io) but is not part of DQ Robotics.
+This file is part of mujoco_stage_robots, models of real robots for mujoco_stage:
+https://github.com/juanjqo/mujoco_stage_robots
 */
 
 
 #pragma once
 #include <dqrobotics/robot_modeling/DQ_SerialManipulatorDH.h>
-#include <dqrobotics_extensions/interfaces/mujoco/DQ_MujocoRobotDescription.h>
+#include <mujoco_stage/RobotDescription.h>
 
-namespace DQ_robotics_extensions
+namespace mujoco_stage::robots
 {
 
 /**
@@ -43,16 +41,16 @@ namespace DQ_robotics_extensions
  *
  * Example:
  * @code
- * #include <dqrobotics_extensions/interfaces/mujoco/robots/UnitreeZ1Robot.h>
+ * #include <mujoco_stage/robots/UnitreeZ1Robot.h>
  *
  * const auto robot = UnitreeZ1Robot::description();   // with the gripper, position actuators
- * mi.load_model(robot.model);
- * mi.reset_simulation(robot.home_keyframe);
+ * sim.load_model(robot.model);
+ * sim.reset_simulation(robot.home_keyframe);
  *
  * DQ_SerialManipulatorDH arm = UnitreeZ1Robot::kinematics();
- * VectorXd q = mi.get_joint_positions(robot.joint_names);
+ * VectorXd q = sim.get_joint_positions(robot.joint_names);
  * DQ x = arm.fkm(q);                                   // equals get_site_pose("end_effector")
- * mi.set_joint_target_positions(robot.gripper_joint_names, (VectorXd(1) << -1.0).finished());  // open
+ * sim.set_joint_target_positions(robot.gripper_joint_names, (VectorXd(1) << -1.0).finished());  // open
  * @endcode
  */
 class UnitreeZ1Robot
@@ -77,8 +75,8 @@ public:
         TORQUE
     };
 
-    static DQ_MujocoRobotDescription description(const GRIPPER& gripper = GRIPPER::WITH,
-                                                 const ACTUATORS& actuators = ACTUATORS::POSITION);
+    static RobotDescription description(const GRIPPER& gripper = GRIPPER::WITH,
+                                        const ACTUATORS& actuators = ACTUATORS::POSITION);
     static DQ_robotics::DQ_SerialManipulatorDH kinematics(const GRIPPER& gripper = GRIPPER::WITH);
 };
 

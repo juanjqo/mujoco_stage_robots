@@ -1,0 +1,8 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+find_dependency(mujoco_stage 2.0)
+
+include("${CMAKE_CURRENT_LIST_DIR}/mujoco_stage_robotsTargets.cmake")
+
+check_required_components(mujoco_stage_robots)

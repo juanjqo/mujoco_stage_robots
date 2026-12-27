@@ -1,7 +1,7 @@
-# Built from the top-level CMakeLists.txt (DQ_MUJOCO_ROBOTS_BUILD_TESTS=ON)
+# Built from the top-level CMakeLists.txt (MUJOCO_STAGE_ROBOTS_BUILD_TESTS=ON)
 
 add_executable(test_robots test_robots.cpp)
-target_link_libraries(test_robots PRIVATE dqrobotics_extensions::interface-mujoco-robots)
+target_link_libraries(test_robots PRIVATE mujoco_stage_robots::mujoco_stage_robots)
 
 # Each test runs in its own process, so a crash in one does not hide the others
 set(TESTS
