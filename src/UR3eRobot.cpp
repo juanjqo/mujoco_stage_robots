@@ -2,32 +2,30 @@
 SPDX-License-Identifier: LGPL-3.0-or-later
 Copyright (C) 2025-2026 Juan Jose Quiroz Omana
 
-This file is part of cpp-interface-mujoco-robots, models of real robots for cpp-interface-mujoco, an
-unofficial interface for C++17 between DQ Robotics and MuJoCo:
-https://github.com/juanjqo/cpp-interface-mujoco-robots
-It uses DQ Robotics (https://dqrobotics.github.io) but is not part of DQ Robotics.
+This file is part of mujoco_stage_robots, models of real robots for mujoco_stage:
+https://github.com/juanjqo/mujoco_stage_robots
 */
 
-#include <dqrobotics_extensions/interfaces/mujoco/robots/UR3eRobot.h>
+#include <mujoco_stage/robots/UR3eRobot.h>
 #include <dqrobotics/utils/DQ_Constants.h>
 
-namespace DQ_robotics_extensions
-{
-
-// Generated from models/universal_robots_ur3e by dq_mujoco_embed_model (see CMakeLists.txt): the
+// Generated from models/universal_robots_ur3e by mujoco_stage_embed_model (see CMakeLists.txt): the
 // model with position actuators, ur3e.xml, with the other variants (and the robot they include,
 // ur3e_robot.xml) as more assets, so that all of them share the meshes
-namespace embedded_models
+namespace mujoco_stage::embedded_models
 {
-DQ_MujocoModel universal_robots_ur3e();
+Model universal_robots_ur3e();
 }
+
+namespace mujoco_stage::robots
+{
 
 /**
  * @brief The MuJoCo model of the Universal Robots UR3e and the names needed to use it.
  * @param actuators ACTUATORS::POSITION (default), ACTUATORS::VELOCITY or ACTUATORS::TORQUE.
  * @return The description. Its model is embedded in the library, so no files are needed.
  */
-DQ_MujocoRobotDescription UR3eRobot::description(const ACTUATORS& actuators)
+RobotDescription UR3eRobot::description(const ACTUATORS& actuators)
 {
     // The main file of the variant, which includes the robot file
     const std::string robot_file = "ur3e_robot.xml";
@@ -38,7 +36,7 @@ DQ_MujocoRobotDescription UR3eRobot::description(const ACTUATORS& actuators)
         main_file += "_torque";
     main_file += ".xml";
 
-    DQ_MujocoModel model = embedded_models::universal_robots_ur3e();
+    Model model = embedded_models::universal_robots_ur3e();
     if (main_file != model.name)
     {
         const auto& xml = model.assets.at(main_file);
@@ -53,7 +51,7 @@ DQ_MujocoRobotDescription UR3eRobot::description(const ACTUATORS& actuators)
         it = other_xml ? model.assets.erase(it) : std::next(it);
     }
 
-    DQ_MujocoRobotDescription robot;
+    RobotDescription robot;
     robot.model = std::move(model);
     robot.floating_base = "";  // fixed base
     robot.joint_names = {"shoulder_pan_joint", "shoulder_lift_joint", "elbow_joint",

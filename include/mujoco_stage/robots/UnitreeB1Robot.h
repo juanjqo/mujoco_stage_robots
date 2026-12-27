@@ -2,19 +2,17 @@
 SPDX-License-Identifier: LGPL-3.0-or-later
 Copyright (C) 2025-2026 Juan Jose Quiroz Omana
 
-This file is part of cpp-interface-mujoco-robots, models of real robots for cpp-interface-mujoco, an
-unofficial interface for C++17 between DQ Robotics and MuJoCo:
-https://github.com/juanjqo/cpp-interface-mujoco-robots
-It uses DQ Robotics (https://dqrobotics.github.io) but is not part of DQ Robotics.
+This file is part of mujoco_stage_robots, models of real robots for mujoco_stage:
+https://github.com/juanjqo/mujoco_stage_robots
 */
 
 
 #pragma once
 #include <dqrobotics/robot_modeling/DQ_SerialManipulatorDH.h>
-#include <dqrobotics_extensions/interfaces/mujoco/DQ_MujocoRobotDescription.h>
+#include <mujoco_stage/RobotDescription.h>
 #include <vector>
 
-namespace DQ_robotics_extensions
+namespace mujoco_stage::robots
 {
 
 /**
@@ -43,19 +41,19 @@ namespace DQ_robotics_extensions
  *   zero torque (ACTUATORS::TORQUE).
  * - kinematics(): the DQ Robotics models of the legs, in the frame of the base.
  * - arm_mount(): where an arm is mounted on the back of the robot (the brackets of a Z1, as in the
- *   Unitree B1Z1), to add it with DQ_MujocoSceneBuilder::add_robot(arm, prefix, arm_mount(), base).
+ *   Unitree B1Z1), to add it with SceneBuilder::add_robot(arm, prefix, arm_mount(), base).
  *
  * Example:
  * @code
- * #include <dqrobotics_extensions/interfaces/mujoco/robots/UnitreeB1Robot.h>
+ * #include <mujoco_stage/robots/UnitreeB1Robot.h>
  *
  * const auto robot = UnitreeB1Robot::description();   // position actuators
- * mi.load_model(robot.model);
- * mi.reset_simulation(robot.home_keyframe);
+ * sim.load_model(robot.model);
+ * sim.reset_simulation(robot.home_keyframe);
  *
  * std::vector<DQ_SerialManipulatorDH> legs = UnitreeB1Robot::kinematics();
- * const DQ x_base = mi.get_base_pose(robot.floating_base);
- * const VectorXd q_FL = mi.get_joint_positions({robot.joint_names.begin(), robot.joint_names.begin() + 3});
+ * const DQ x_base = sim.get_base_pose(robot.floating_base);
+ * const VectorXd q_FL = sim.get_joint_positions({robot.joint_names.begin(), robot.joint_names.begin() + 3});
  * DQ x_foot = x_base*legs.at(0).fkm(q_FL);              // equals get_site_pose("FL_foot")
  * @endcode
  */
@@ -72,7 +70,7 @@ public:
         TORQUE
     };
 
-    static DQ_MujocoRobotDescription description(const ACTUATORS& actuators = ACTUATORS::POSITION);
+    static RobotDescription description(const ACTUATORS& actuators = ACTUATORS::POSITION);
     static std::vector<DQ_robotics::DQ_SerialManipulatorDH> kinematics();
     static DQ_robotics::DQ arm_mount();
 };

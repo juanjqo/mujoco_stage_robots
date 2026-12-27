@@ -9,7 +9,7 @@
 
   <default>
     <default class="z1">
-      <!-- Added (cpp-interface-mujoco): armature, the inertia of the geared motors. With less, the
+      <!-- Added (mujoco_stage): armature, the inertia of the geared motors. With less, the
            position actuators make the light joints chatter instead of moving (see README.md). -->
       <joint damping="1" frictionloss="1" armature="0.1"/>
       <general biastype="affine" gainprm="1000" biasprm="0 -1000 -100" forcerange="-30 30"/>
@@ -105,7 +105,7 @@
                     mass="0.288758" diaginertia="0.00018333 0.000147464 0.000146786"/>
                   <joint name="joint6" axis="1 0 0" range="-2.79253 2.79253"/>
                   <geom class="visual" mesh="z1_Link06"/>
-                  <!-- Added (cpp-interface-mujoco): the end effector, at the tip of the gripper. Its z
+                  <!-- Added (mujoco_stage): the end effector, at the tip of the gripper. Its z
                        axis points along the last joint, as the frame of
                        UnitreeZ1Robot::kinematics(). -->
                   <site name="end_effector" pos="0.2 0 0" quat="0.70710678 0 0.70710678 0" size="0.01"/>

@@ -2,35 +2,33 @@
 SPDX-License-Identifier: LGPL-3.0-or-later
 Copyright (C) 2025-2026 Juan Jose Quiroz Omana
 
-This file is part of cpp-interface-mujoco-robots, models of real robots for cpp-interface-mujoco, an
-unofficial interface for C++17 between DQ Robotics and MuJoCo:
-https://github.com/juanjqo/cpp-interface-mujoco-robots
-It uses DQ Robotics (https://dqrobotics.github.io) but is not part of DQ Robotics.
+This file is part of mujoco_stage_robots, models of real robots for mujoco_stage:
+https://github.com/juanjqo/mujoco_stage_robots
 */
 
-#include <dqrobotics_extensions/interfaces/mujoco/robots/UnitreeB1Robot.h>
+#include <mujoco_stage/robots/UnitreeB1Robot.h>
 #include <dqrobotics/utils/DQ_Constants.h>
 
-namespace DQ_robotics_extensions
-{
-
-// Generated from models/unitree_b1 by dq_mujoco_embed_model (see
+// Generated from models/unitree_b1 by mujoco_stage_embed_model (see
 // CMakeLists.txt): the model with position actuators, b1.xml, with the models with velocity
 // actuators and torque motors, b1_velocity.xml and b1_torque.xml, as more assets, so that all of them
 // share the robot (b1_robot.xml) and the meshes
-namespace embedded_models
+namespace mujoco_stage::embedded_models
 {
-DQ_MujocoModel unitree_b1();
+Model unitree_b1();
 }
+
+namespace mujoco_stage::robots
+{
 
 /**
  * @brief The MuJoCo model of the Unitree B1 and the names needed to use it.
  * @param actuators ACTUATORS::POSITION (default), ACTUATORS::VELOCITY or ACTUATORS::TORQUE.
  * @return The description. Its model is embedded in the library, so no files are needed.
  */
-DQ_MujocoRobotDescription UnitreeB1Robot::description(const ACTUATORS& actuators)
+RobotDescription UnitreeB1Robot::description(const ACTUATORS& actuators)
 {
-    DQ_MujocoModel model = embedded_models::unitree_b1();
+    Model model = embedded_models::unitree_b1();
     for (const auto& [variant, file] : {std::make_pair(ACTUATORS::VELOCITY, "b1_velocity.xml"),
                                         std::make_pair(ACTUATORS::TORQUE, "b1_torque.xml")})
     {
@@ -43,7 +41,7 @@ DQ_MujocoRobotDescription UnitreeB1Robot::description(const ACTUATORS& actuators
         model.assets.erase(it);
     }
 
-    DQ_MujocoRobotDescription robot;
+    RobotDescription robot;
     robot.model = std::move(model);
     robot.floating_base = "base";
     for (const std::string leg : {"FL", "FR", "RL", "RR"})

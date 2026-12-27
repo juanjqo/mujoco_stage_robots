@@ -2,25 +2,23 @@
 SPDX-License-Identifier: LGPL-3.0-or-later
 Copyright (C) 2025-2026 Juan Jose Quiroz Omana
 
-This file is part of cpp-interface-mujoco-robots, models of real robots for cpp-interface-mujoco, an
-unofficial interface for C++17 between DQ Robotics and MuJoCo:
-https://github.com/juanjqo/cpp-interface-mujoco-robots
-It uses DQ Robotics (https://dqrobotics.github.io) but is not part of DQ Robotics.
+This file is part of mujoco_stage_robots, models of real robots for mujoco_stage:
+https://github.com/juanjqo/mujoco_stage_robots
 */
 
 /**
 Tests of the robots: each one checks that the MuJoCo model of a robot and its class agree (names,
 home keyframe, actuators, and kinematics against the sites of the model), and that the robots work
-in scenes built with DQ_MujocoSceneBuilder.
+in scenes built with SceneBuilder.
 
 Run all of them with ctest, or some of them with: ./test_robots <name> [<name> ...]
 */
 
-#include "dqrobotics_extensions/interfaces/mujoco/DQ_MujocoInterface.h"
-#include "dqrobotics_extensions/interfaces/mujoco/DQ_MujocoSceneBuilder.h"
-#include "dqrobotics_extensions/interfaces/mujoco/robots/UnitreeB1Robot.h"
-#include "dqrobotics_extensions/interfaces/mujoco/robots/UnitreeZ1Robot.h"
-#include "dqrobotics_extensions/interfaces/mujoco/robots/UR3eRobot.h"
+#include "mujoco_stage/Simulator.h"
+#include "mujoco_stage/SceneBuilder.h"
+#include "mujoco_stage/robots/UnitreeB1Robot.h"
+#include "mujoco_stage/robots/UnitreeZ1Robot.h"
+#include "mujoco_stage/robots/UR3eRobot.h"
 #include <dqrobotics/utils/DQ_Constants.h>
 #include <chrono>
 #include <cmath>
@@ -31,10 +29,11 @@ Run all of them with ctest, or some of them with: ./test_robots <name> [<name> .
 #include <thread>
 
 using namespace DQ_robotics;
-using namespace DQ_robotics_extensions;
+using namespace mujoco_stage;
+using namespace mujoco_stage::robots;
 using namespace Eigen;
 
-static constexpr auto HEADLESS = DQ_MujocoInterface::RENDERING::HEADLESS;
+static constexpr auto HEADLESS = Simulator::DISPLAY::HEADLESS;
 
 /*********************************************
  * MINIMAL TEST HELPERS
@@ -91,8 +90,8 @@ static VectorXd z1_q_home()
 
 static void unitree_z1_description()
 {
-    const DQ_MujocoRobotDescription with = UnitreeZ1Robot::description();
-    const DQ_MujocoRobotDescription without = UnitreeZ1Robot::description(GRIPPER::WITHOUT);
+    const RobotDescription with = UnitreeZ1Robot::description();
+    const RobotDescription without = UnitreeZ1Robot::description(GRIPPER::WITHOUT);
     const std::vector<std::string> arm_joints = {"joint1", "joint2", "joint3", "joint4", "joint5", "joint6"};
     CHECK(with.joint_names == arm_joints);
     CHECK(without.joint_names == arm_joints);
@@ -104,9 +103,9 @@ static void unitree_z1_description()
     CHECK(with.model.assets.size() == 20 + 1 && with.model.assets.count("z1_gripper_robot.xml") == 1);
     CHECK(without.model.assets.size() == 7 + 1 && without.model.assets.count("z1_robot.xml") == 1);
 
-    for (const DQ_MujocoRobotDescription& robot : {with, without})
+    for (const RobotDescription& robot : {with, without})
     {
-        DQ_MujocoInterface mi(HEADLESS);
+        Simulator mi(HEADLESS);
         mi.load_model(robot.model);
         CHECK(mi.get_joint_names(true).size() == robot.joint_names.size() + robot.gripper_joint_names.size());
         mi.reset_simulation(robot.home_keyframe);
@@ -140,7 +139,7 @@ static void unitree_z1_description()
     }
 
     // The gripper opens
-    DQ_MujocoInterface mi(HEADLESS);
+    Simulator mi(HEADLESS);
     mi.load_model(with.model);
     mi.reset_simulation(with.home_keyframe);
     CHECK_NEAR(mi.get_joint_positions(with.gripper_joint_names)(0), 0.0);
@@ -155,7 +154,7 @@ static void unitree_z1_actuators()
     // Each kind of actuator of the arm, with and without the gripper, which always has a position
     // actuator
     using Z1ACTUATORS = UnitreeZ1Robot::ACTUATORS;
-    auto run_3s = [](DQ_MujocoInterface& mi, const DQ_MujocoRobotDescription& robot,
+    auto run_3s = [](Simulator& mi, const RobotDescription& robot,
                      const std::function<void()>& control)
     {
         mi.load_model(robot.model);
@@ -169,14 +168,14 @@ static void unitree_z1_actuators()
     };
     for (const GRIPPER& gripper : {GRIPPER::WITH, GRIPPER::WITHOUT})
     {
-        const DQ_MujocoRobotDescription position = UnitreeZ1Robot::description(gripper, Z1ACTUATORS::POSITION);
-        const DQ_MujocoRobotDescription velocity = UnitreeZ1Robot::description(gripper, Z1ACTUATORS::VELOCITY);
-        const DQ_MujocoRobotDescription torque = UnitreeZ1Robot::description(gripper, Z1ACTUATORS::TORQUE);
+        const RobotDescription position = UnitreeZ1Robot::description(gripper, Z1ACTUATORS::POSITION);
+        const RobotDescription velocity = UnitreeZ1Robot::description(gripper, Z1ACTUATORS::VELOCITY);
+        const RobotDescription torque = UnitreeZ1Robot::description(gripper, Z1ACTUATORS::TORQUE);
         const std::string prefix = gripper == GRIPPER::WITH ? "z1_gripper" : "z1";
         CHECK(position.model.name == prefix + ".xml");
         CHECK(velocity.model.name == prefix + "_velocity.xml");
         CHECK(torque.model.name == prefix + "_torque.xml");
-        for (const DQ_MujocoRobotDescription& robot : {velocity, torque})
+        for (const RobotDescription& robot : {velocity, torque})
         {
             CHECK(robot.joint_names == position.joint_names);
             CHECK(robot.gripper_joint_names == position.gripper_joint_names);
@@ -185,7 +184,7 @@ static void unitree_z1_actuators()
 
         // With constant commands (those of the keyframe), position actuators hold the pose, and the
         // others do not: with zero velocities the arm sinks, and with no torques it falls
-        DQ_MujocoInterface mi(HEADLESS);
+        Simulator mi(HEADLESS);
         CHECK(run_3s(mi, position, [] {}) < 0.01);
         CHECK(run_3s(mi, velocity, [] {}) > 0.05);
         CHECK(run_3s(mi, torque, [] {}) > 0.5);
@@ -203,7 +202,7 @@ static void unitree_z1_actuators()
 
         // The gripper opens with a position command, whatever the actuators of the arm
         if (gripper == GRIPPER::WITH)
-            for (const DQ_MujocoRobotDescription& robot : {velocity, torque})
+            for (const RobotDescription& robot : {velocity, torque})
             {
                 run_3s(mi, robot, [&] { mi.set_joint_target_positions(robot.gripper_joint_names, vec({-1.0})); });
                 CHECK(std::abs(mi.get_joint_positions(robot.gripper_joint_names)(0) + 1.0) < 0.05);
@@ -217,11 +216,11 @@ static void unitree_z1_kinematics()
     // is the pose of the end_effector site, for q in the order of joint_names
     for (const GRIPPER& gripper : {GRIPPER::WITH, GRIPPER::WITHOUT})
     {
-        const DQ_MujocoRobotDescription robot = UnitreeZ1Robot::description(gripper);
+        const RobotDescription robot = UnitreeZ1Robot::description(gripper);
         DQ_SerialManipulatorDH arm = UnitreeZ1Robot::kinematics(gripper);
         CHECK(arm.get_dim_configuration_space() == static_cast<int>(robot.joint_names.size()));
 
-        DQ_MujocoInterface mi(HEADLESS);
+        Simulator mi(HEADLESS);
         mi.load_model(robot.model);
         const std::string& effector = robot.end_effector_sites.at(0);
 
@@ -247,7 +246,7 @@ static void unitree_z1_kinematics()
 }
 
 // The kinematics of a Z1 placed at x match the simulation
-static void check_placed_z1(const DQ_MujocoInterface& mi, const DQ_MujocoRobotDescription& robot,
+static void check_placed_z1(const Simulator& mi, const RobotDescription& robot,
                             const DQ& x, const GRIPPER& gripper)
 {
     DQ_SerialManipulatorDH kinematics = UnitreeZ1Robot::kinematics(gripper);
@@ -260,14 +259,14 @@ static void edit_scene_with_z1()
 {
     // Z1s added to a running scene
     {
-        DQ_MujocoSceneBuilder builder;
+        SceneBuilder builder;
         builder.add_floor();
-        DQ_MujocoInterface mi(HEADLESS);
+        Simulator mi(HEADLESS);
         mi.load_model(builder.build());
         mi.start_simulation();
 
         // An edit that fails leaves the scene as it was
-        CHECK_THROWS(std::runtime_error, mi.edit_scene([](DQ_MujocoSceneBuilder& scene) {
+        CHECK_THROWS(std::runtime_error, mi.edit_scene([](SceneBuilder& scene) {
             scene.add_robot(UnitreeZ1Robot::description(), "a_");
             throw std::runtime_error("cancelled");
         }));
@@ -275,11 +274,11 @@ static void edit_scene_with_z1()
 
         const DQ x_a = 1 + 0.5*E_*(0.5*j_);
         const DQ x_b = 1 + 0.5*E_*(-0.5*j_);
-        DQ_MujocoRobotDescription a, b;
-        mi.edit_scene([&](DQ_MujocoSceneBuilder& scene) {
+        RobotDescription a, b;
+        mi.edit_scene([&](SceneBuilder& scene) {
             a = scene.add_robot(UnitreeZ1Robot::description(), "a_", x_a);
         });
-        mi.edit_scene([&](DQ_MujocoSceneBuilder& scene) {  // shares the meshes of the first one
+        mi.edit_scene([&](SceneBuilder& scene) {  // shares the meshes of the first one
             b = scene.add_robot(UnitreeZ1Robot::description(GRIPPER::WITHOUT), "b_", x_b);
         });
         sleep_for(0.5);
@@ -306,24 +305,24 @@ static VectorXd b1_q_home()
 }
 
 // A floor and a robot, built; the robot is added to mi, which returns its names in the scene
-static DQ_MujocoRobotDescription load_on_a_floor(DQ_MujocoInterface& mi, const DQ_MujocoRobotDescription& robot)
+static RobotDescription load_on_a_floor(Simulator& mi, const RobotDescription& robot)
 {
-    DQ_MujocoSceneBuilder builder;
+    SceneBuilder builder;
     builder.add_floor();
-    const DQ_MujocoRobotDescription placed = builder.add_robot(robot, "b1_");
+    const RobotDescription placed = builder.add_robot(robot, "b1_");
     mi.load_model(builder.build());
     return placed;
 }
 
 static void unitree_b1_description()
 {
-    const DQ_MujocoRobotDescription position = UnitreeB1Robot::description();
-    const DQ_MujocoRobotDescription velocity = UnitreeB1Robot::description(ACTUATORS::VELOCITY);
-    const DQ_MujocoRobotDescription torque = UnitreeB1Robot::description(ACTUATORS::TORQUE);
+    const RobotDescription position = UnitreeB1Robot::description();
+    const RobotDescription velocity = UnitreeB1Robot::description(ACTUATORS::VELOCITY);
+    const RobotDescription torque = UnitreeB1Robot::description(ACTUATORS::TORQUE);
     CHECK(position.model.name == "b1.xml");
     CHECK(velocity.model.name == "b1_velocity.xml");
     CHECK(torque.model.name == "b1_torque.xml");
-    for (const DQ_MujocoRobotDescription& robot : {position, velocity, torque})
+    for (const RobotDescription& robot : {position, velocity, torque})
     {
         CHECK(robot.floating_base == "base");
         CHECK(robot.joint_names.size() == 12);
@@ -334,7 +333,7 @@ static void unitree_b1_description()
         CHECK(robot.model.assets.count("b1_velocity.xml") == 0);
         CHECK(robot.model.assets.count("b1_torque.xml") == 0);
 
-        DQ_MujocoInterface mi(HEADLESS);
+        Simulator mi(HEADLESS);
         mi.load_model(robot.model);
         CHECK(mi.get_joint_names(true) == robot.joint_names);
         mi.reset_simulation(robot.home_keyframe);
@@ -344,11 +343,11 @@ static void unitree_b1_description()
 
     // After 3 s at home, with constant commands (those of the keyframe): with position actuators, it
     // stands; with velocity actuators at zero velocity, it sinks slowly; with no torques, it falls
-    auto height_after_3s = [](const DQ_MujocoRobotDescription& b1, const std::function<void(DQ_MujocoInterface&,
-                                                                                         const DQ_MujocoRobotDescription&)>& control)
+    auto height_after_3s = [](const RobotDescription& b1, const std::function<void(Simulator&,
+                                                                                         const RobotDescription&)>& control)
     {
-        DQ_MujocoInterface mi(HEADLESS);
-        const DQ_MujocoRobotDescription robot = load_on_a_floor(mi, b1);
+        Simulator mi(HEADLESS);
+        const RobotDescription robot = load_on_a_floor(mi, b1);
         mi.reset_simulation("home");
         for (int i = 0; i < 1500; i++)
         {
@@ -357,7 +356,7 @@ static void unitree_b1_description()
         }
         return mi.get_base_pose(robot.floating_base).translation().q(3);
     };
-    auto keep = [](DQ_MujocoInterface&, const DQ_MujocoRobotDescription&) {};
+    auto keep = [](Simulator&, const RobotDescription&) {};
     const double position_height = height_after_3s(position, keep);
     const double velocity_height = height_after_3s(velocity, keep);
     const double torque_height = height_after_3s(torque, keep);
@@ -367,10 +366,10 @@ static void unitree_b1_description()
 
     // Each kind of actuator holds it with its own command: velocities of a proportional controller,
     // and torques of a PD controller, on the home configuration
-    CHECK(height_after_3s(velocity, [](DQ_MujocoInterface& mi, const DQ_MujocoRobotDescription& robot) {
+    CHECK(height_after_3s(velocity, [](Simulator& mi, const RobotDescription& robot) {
               mi.set_joint_target_velocities(robot.joint_names, 10*(b1_q_home() - mi.get_joint_positions(robot.joint_names)));
           }) > 0.59);
-    CHECK(height_after_3s(torque, [](DQ_MujocoInterface& mi, const DQ_MujocoRobotDescription& robot) {
+    CHECK(height_after_3s(torque, [](Simulator& mi, const RobotDescription& robot) {
               const VectorXd q = mi.get_joint_positions(robot.joint_names);
               const VectorXd q_dot = mi.get_joint_velocities(robot.joint_names);
               mi.set_joint_target_forces(robot.joint_names, 1000*(b1_q_home() - q) - 30*q_dot);
@@ -381,8 +380,8 @@ static void unitree_b1_sensors()
 {
     // Standing at rest: the IMU measures gravity upwards (along the z axis of the base) and the
     // orientation of the base, and the feet hold the weight of the robot (62.574 kg)
-    DQ_MujocoInterface mi(HEADLESS);
-    const DQ_MujocoRobotDescription robot = load_on_a_floor(mi, UnitreeB1Robot::description());
+    Simulator mi(HEADLESS);
+    const RobotDescription robot = load_on_a_floor(mi, UnitreeB1Robot::description());
     CHECK(robot.imu_site == "b1_imu");
     mi.reset_simulation("home");
     for (int i = 0; i < 1500; i++)
@@ -408,11 +407,11 @@ static void unitree_b1_kinematics()
 {
     // The DQ Robotics legs must agree with the MuJoCo model: x_base * legs[i].fkm(q_leg) is the
     // pose of foot i, for any base pose and leg configuration
-    const DQ_MujocoRobotDescription robot = UnitreeB1Robot::description();
+    const RobotDescription robot = UnitreeB1Robot::description();
     std::vector<DQ_SerialManipulatorDH> legs = UnitreeB1Robot::kinematics();
     CHECK(legs.size() == robot.end_effector_sites.size());
 
-    DQ_MujocoInterface mi(HEADLESS);
+    Simulator mi(HEADLESS);
     mi.load_model(robot.model);
 
     // At q = 0, with the base at the origin, the feet hang 0.70 m below the thigh joints
@@ -459,17 +458,17 @@ static void scene_builder_b1_and_z1()
     const DQ r = cos(M_PI/4) + k_*sin(M_PI/4);  // 90 degrees about z
     const DQ x_a = 1 + 0.5*E_*(1.0*j_);
     const DQ x_b = r + 0.5*E_*(-1.0*j_)*r;
-    DQ_MujocoSceneBuilder builder;
+    SceneBuilder builder;
     builder.add_floor();
     const auto a = builder.add_robot(UnitreeB1Robot::description(), "a_", x_a);
     const auto b = builder.add_robot(UnitreeB1Robot::description(), "b_", x_b);
     builder.add_robot(UnitreeZ1Robot::description(), "z1_", 1 + 0.5*E_*(1.0*i_));
-    const DQ_MujocoModel model = builder.build();
+    const Model model = builder.build();
     CHECK(model.assets.size() == 17 + 20);  // the meshes of a B1 and of a Z1, once
 
-    DQ_MujocoInterface mi(HEADLESS);
+    Simulator mi(HEADLESS);
     mi.load_model(model);
-    const std::vector<std::pair<DQ_MujocoRobotDescription, DQ>> b1s = {{a, x_a}, {b, x_b}};
+    const std::vector<std::pair<RobotDescription, DQ>> b1s = {{a, x_a}, {b, x_b}};
 
     // At home, the kinematics of the legs match the feet, with the base pose of the simulation
     mi.reset_simulation("home");
@@ -501,14 +500,14 @@ static void unitree_b1z1()
     // A Z1 mounted on the base of a B1 (the Unitree B1Z1): both start at home, the Z1 where it was
     // mounted; the B1 stands with it; and the kinematics of the Z1, with its reference frame on the
     // base, match its end effector, also while the base moves
-    DQ_MujocoSceneBuilder builder;
+    SceneBuilder builder;
     builder.add_floor();
-    const DQ_MujocoRobotDescription b1 = builder.add_robot(UnitreeB1Robot::description(), "b1_");
-    const DQ_MujocoRobotDescription z1 = builder.add_robot(UnitreeZ1Robot::description(), "z1_",
-                                                           UnitreeB1Robot::arm_mount(), b1.floating_base);
+    const RobotDescription b1 = builder.add_robot(UnitreeB1Robot::description(), "b1_");
+    const RobotDescription z1 = builder.add_robot(UnitreeZ1Robot::description(), "z1_",
+                                                  UnitreeB1Robot::arm_mount(), b1.floating_base);
     CHECK((z1.gripper_joint_names == std::vector<std::string>{"z1_jointGripper"}));
 
-    DQ_MujocoInterface mi(HEADLESS);
+    Simulator mi(HEADLESS);
     mi.load_model(builder.build());
     CHECK((mi.get_floating_base_names() == std::vector<std::string>{"b1_base"}));
     mi.reset_simulation("home");
@@ -552,7 +551,7 @@ static VectorXd ur3e_q_home()
 
 static void ur3e_description()
 {
-    const DQ_MujocoRobotDescription robot = UR3eRobot::description();
+    const RobotDescription robot = UR3eRobot::description();
     CHECK((robot.joint_names == std::vector<std::string>{"shoulder_pan_joint", "shoulder_lift_joint", "elbow_joint",
                                                          "wrist_1_joint", "wrist_2_joint", "wrist_3_joint"}));
     CHECK(robot.gripper_joint_names.empty());
@@ -561,7 +560,7 @@ static void ur3e_description()
     // 20 meshes (one per material of each link) and the robot file that the model includes
     CHECK(robot.model.assets.size() == 20 + 1 && robot.model.assets.count("ur3e_robot.xml") == 1);
 
-    DQ_MujocoInterface mi(HEADLESS);
+    Simulator mi(HEADLESS);
     mi.load_model(robot.model);
     CHECK(mi.get_joint_names(true) == robot.joint_names);
     mi.reset_simulation(robot.home_keyframe);
@@ -582,7 +581,7 @@ static void ur3e_description()
 
 static void ur3e_actuators()
 {
-    auto run_3s = [](DQ_MujocoInterface& mi, const DQ_MujocoRobotDescription& robot,
+    auto run_3s = [](Simulator& mi, const RobotDescription& robot,
                      const std::function<void()>& control)
     {
         mi.load_model(robot.model);
@@ -594,13 +593,13 @@ static void ur3e_actuators()
         }
         return (mi.get_joint_positions(robot.joint_names) - ur3e_q_home()).cwiseAbs().maxCoeff();
     };
-    const DQ_MujocoRobotDescription position = UR3eRobot::description(UR3eACTUATORS::POSITION);
-    const DQ_MujocoRobotDescription velocity = UR3eRobot::description(UR3eACTUATORS::VELOCITY);
-    const DQ_MujocoRobotDescription torque = UR3eRobot::description(UR3eACTUATORS::TORQUE);
+    const RobotDescription position = UR3eRobot::description(UR3eACTUATORS::POSITION);
+    const RobotDescription velocity = UR3eRobot::description(UR3eACTUATORS::VELOCITY);
+    const RobotDescription torque = UR3eRobot::description(UR3eACTUATORS::TORQUE);
     CHECK(position.model.name == "ur3e.xml");
     CHECK(velocity.model.name == "ur3e_velocity.xml");
     CHECK(torque.model.name == "ur3e_torque.xml");
-    for (const DQ_MujocoRobotDescription& robot : {velocity, torque})
+    for (const RobotDescription& robot : {velocity, torque})
     {
         CHECK(robot.joint_names == position.joint_names);
         CHECK(robot.model.assets.size() == position.model.assets.size());  // the same meshes and robot file
@@ -608,7 +607,7 @@ static void ur3e_actuators()
 
     // With constant commands (those of the keyframe), position actuators hold the pose, and the others
     // do not: with zero velocities the arm sinks, and with no torques it falls
-    DQ_MujocoInterface mi(HEADLESS);
+    Simulator mi(HEADLESS);
     CHECK(run_3s(mi, position, [] {}) < 0.01);
     CHECK(run_3s(mi, velocity, [] {}) > 0.05);
     CHECK(run_3s(mi, torque, [] {}) > 0.5);
@@ -629,11 +628,11 @@ static void ur3e_kinematics()
 {
     // The DQ Robotics model must agree with the MuJoCo model: fkm(q) is the pose of the end_effector
     // site, for q in the order of joint_names
-    const DQ_MujocoRobotDescription robot = UR3eRobot::description();
+    const RobotDescription robot = UR3eRobot::description();
     DQ_SerialManipulatorDH arm = UR3eRobot::kinematics();
     CHECK(arm.get_dim_configuration_space() == 6);
 
-    DQ_MujocoInterface mi(HEADLESS);
+    Simulator mi(HEADLESS);
     mi.load_model(robot.model);
     const std::string& effector = robot.end_effector_sites.at(0);
 
@@ -666,16 +665,16 @@ static void scene_builder_ur3e()
 {
     // A UR3e on a table (a box) and one mounted on the base of a B1: both start at home, and their
     // kinematics, moved to where they were placed, match their end effectors
-    DQ_MujocoSceneBuilder builder;
+    SceneBuilder builder;
     builder.add_floor();
     const DQ table_top = 1 + 0.5*E_*(1.0*j_ + 0.5*k_);
     builder.add_box("table", 1 + 0.5*E_*(1.0*j_ + 0.25*k_), {0.3, 0.3, 0.25});
-    const DQ_MujocoRobotDescription on_table = builder.add_robot(UR3eRobot::description(), "table_ur3e_", table_top);
-    const DQ_MujocoRobotDescription b1 = builder.add_robot(UnitreeB1Robot::description(), "b1_");
-    const DQ_MujocoRobotDescription on_b1 = builder.add_robot(UR3eRobot::description(), "b1_ur3e_",
-                                                              UnitreeB1Robot::arm_mount(), b1.floating_base);
+    const RobotDescription on_table = builder.add_robot(UR3eRobot::description(), "table_ur3e_", table_top);
+    const RobotDescription b1 = builder.add_robot(UnitreeB1Robot::description(), "b1_");
+    const RobotDescription on_b1 = builder.add_robot(UR3eRobot::description(), "b1_ur3e_",
+                                                     UnitreeB1Robot::arm_mount(), b1.floating_base);
 
-    DQ_MujocoInterface mi(HEADLESS);
+    Simulator mi(HEADLESS);
     mi.load_model(builder.build());
     mi.reset_simulation("home");
     CHECK_NEAR((mi.get_joint_positions(on_table.joint_names) - ur3e_q_home()).norm(), 0.0);

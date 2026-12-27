@@ -1,8 +1,8 @@
-# Builds cpp-interface-mujoco (which this package needs) and installs it, then builds this package,
+# Builds mujoco_stage (which this package needs) and installs it, then builds this package,
 # its examples and its tests, runs the tests, and checks the installation, on every push to main and
 # every pull request.
 #
-# cpp-interface-mujoco is built from its main branch, or from the ref given when the workflow is run
+# mujoco_stage is built from its main branch, or from the ref given when the workflow is run
 # by hand (e.g., a tag or a commit, to check against a release). MuJoCo is built from source with it,
 # and ccache keeps it between runs. The tests of this package are headless (no display needed).
 
@@ -14,12 +14,12 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
-      interface_ref:
-        description: "Branch, tag or commit of cpp-interface-mujoco"
+      mujoco_stage_ref:
+        description: "Branch, tag or commit of mujoco_stage"
         default: main
 
 env:
-  INTERFACE_REF: ${{ github.event.inputs.interface_ref || 'main' }}
+  MUJOCO_STAGE_REF: ${{ github.event.inputs.mujoco_stage_ref || 'main' }}
   PREFIX: ${{ github.workspace }}/_prefix
 
 jobs:
@@ -38,27 +38,27 @@ jobs:
       - name: Cache the compilation (ccache)
         uses: hendrikmuhs/ccache-action@v1.2.24
         with:
-          key: ${{ runner.os }}-interface-${{ env.INTERFACE_REF }}
+          key: ${{ runner.os }}-mujoco_stage-${{ env.MUJOCO_STAGE_REF }}
           max-size: 2G
 
-      - name: Check out cpp-interface-mujoco (${{ env.INTERFACE_REF }})
+      - name: Check out mujoco_stage (${{ env.MUJOCO_STAGE_REF }})
         uses: actions/checkout@v7
         with:
-          repository: juanjqo/cpp-interface-mujoco
-          ref: ${{ env.INTERFACE_REF }}
-          path: _interface
+          repository: juanjqo/mujoco_stage
+          ref: ${{ env.MUJOCO_STAGE_REF }}
+          path: _mujoco_stage
 
-      - name: Build and install cpp-interface-mujoco
+      - name: Build and install mujoco_stage
         run: |
-          cmake -S _interface -B _interface/build -G Ninja \
+          cmake -S _mujoco_stage -B _mujoco_stage/build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DDQ_MUJOCO_BUILD_EXAMPLES=OFF \
-            -DDQ_MUJOCO_BUILD_TESTS=OFF \
+            -DMUJOCO_STAGE_BUILD_EXAMPLES=OFF \
+            -DMUJOCO_STAGE_BUILD_TESTS=OFF \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_INSTALL_PREFIX=${{ env.PREFIX }}
-          cmake --build _interface/build
-          cmake --install _interface/build
+          cmake --build _mujoco_stage/build
+          cmake --install _mujoco_stage/build
 
       - name: Configure
         run: |
@@ -78,6 +78,6 @@ jobs:
       - name: Install
         run: |
           cmake --install build
-          test -f ${{ env.PREFIX }}/lib/cmake/dqrobotics-interface-mujoco-robots/dqrobotics-interface-mujoco-robotsConfig.cmake
-          test -f ${{ env.PREFIX }}/share/doc/dqrobotics-interface-mujoco-robots/LICENSE
-          test -f ${{ env.PREFIX }}/share/doc/dqrobotics-interface-mujoco-robots/models/unitree_b1/LICENSE
+          test -f ${{ env.PREFIX }}/lib/cmake/mujoco_stage_robots/mujoco_stage_robotsConfig.cmake
+          test -f ${{ env.PREFIX }}/share/doc/mujoco_stage_robots/LICENSE
+          test -f ${{ env.PREFIX }}/share/doc/mujoco_stage_robots/models/unitree_b1/LICENSE
