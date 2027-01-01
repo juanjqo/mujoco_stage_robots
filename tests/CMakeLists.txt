@@ -19,6 +19,11 @@ set(TESTS
     ur3e_kinematics
     scene_builder_ur3e
 )
+if(TARGET mujoco_stage_robots::umirobot)
+    target_link_libraries(test_robots PRIVATE mujoco_stage_robots::umirobot mujoco::mujoco)
+    target_compile_definitions(test_robots PRIVATE HAS_UMIROBOT)
+    list(APPEND TESTS umirobot)
+endif()
 foreach(test_name IN LISTS TESTS)
     add_test(NAME ${test_name} COMMAND test_robots ${test_name})
 endforeach()

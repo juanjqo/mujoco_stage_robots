@@ -13,13 +13,15 @@
 # Then, in another CMake project:
 #   find_package(mujoco_stage_robots REQUIRED)
 #   target_link_libraries(my_app PRIVATE mujoco_stage_robots::mujoco_stage_robots)
+# The UMIRobot is apart, because its model is under the GPL-3.0-or-later:
+#   target_link_libraries(my_app PRIVATE mujoco_stage_robots::umirobot)
 #---------------------------------------------------------------------------------------------------
 
 cmake_minimum_required(VERSION 3.22...3.28)
 option(BUILD_SHARED_LIBS "Build using shared libraries" ON)
 
 project(mujoco_stage_robots
-        VERSION 2.0.0
+        VERSION 2.1.0
         DESCRIPTION "Models of real robots (MuJoCo) and their kinematics (DQ Robotics) for mujoco_stage."
         HOMEPAGE_URL "https://github.com/juanjqo/mujoco_stage_robots"
         LANGUAGES CXX)
@@ -35,11 +37,12 @@ endif()
 
 option(MUJOCO_STAGE_ROBOTS_BUILD_EXAMPLES "Build the examples" ${PROJECT_IS_TOP_LEVEL})
 option(MUJOCO_STAGE_ROBOTS_BUILD_TESTS "Build the tests" ${PROJECT_IS_TOP_LEVEL})
+option(MUJOCO_STAGE_ROBOTS_BUILD_UMIROBOT "Build the library of the UMIRobot, whose model is under the GPL" ON)
 
 include(GNUInstallDirs)
 
-# mujoco_stage, and mujoco_stage_embed_model()
-find_package(mujoco_stage 2.0 REQUIRED)
+# mujoco_stage, and mujoco_stage_embed_model(). Until 2.46, it had the UMIRobot too, with the same header
+find_package(mujoco_stage 2.47 REQUIRED)
 
 #---------------------------------------------------------------------------------------------------
 # Library
@@ -108,8 +111,35 @@ elseif(UNIX)
 endif()
 
 #---------------------------------------------------------------------------------------------------
-# Install: provides find_package(mujoco_stage_robots) and the target
-# mujoco_stage_robots::mujoco_stage_robots
+# The UMIRobot: mujoco_stage_robots::umirobot. Its model is under the GPL-3.0-or-later (models/umirobot/LICENSE), so it is not in the
+# library of the other robots: only the programs that link this one have to follow the GPL
+#---------------------------------------------------------------------------------------------------
+if(MUJOCO_STAGE_ROBOTS_BUILD_UMIROBOT)
+    set(UMIROBOT_TARGET ${PROJECT_NAME}_umirobot)
+    add_library(${UMIROBOT_TARGET} src/UMIRobot.cpp)
+    add_library(mujoco_stage_robots::umirobot ALIAS ${UMIROBOT_TARGET})
+    set_target_properties(${UMIROBOT_TARGET} PROPERTIES EXPORT_NAME umirobot)
+    file(GLOB umirobot_meshes RELATIVE ${MODELS_DIR}/umirobot CONFIGURE_DEPENDS ${MODELS_DIR}/umirobot/assets/*.obj)
+    mujoco_stage_embed_model(${UMIROBOT_TARGET}
+        FUNCTION  umirobot
+        DIRECTORY ${MODELS_DIR}/umirobot
+        MAIN      umirobot.xml
+        ASSETS    umirobot_metal.xml umirobot_robot.xml ${umirobot_meshes}
+    )
+    target_include_directories(${UMIROBOT_TARGET} PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+    )
+    target_link_libraries(${UMIROBOT_TARGET} PUBLIC mujoco_stage::mujoco_stage)
+    get_target_property(robots_rpath ${PROJECT_NAME} INSTALL_RPATH)
+    if(robots_rpath)
+        set_target_properties(${UMIROBOT_TARGET} PROPERTIES INSTALL_RPATH "${robots_rpath}")
+    endif()
+endif()
+
+#---------------------------------------------------------------------------------------------------
+# Install: provides find_package(mujoco_stage_robots) and the targets
+# mujoco_stage_robots::mujoco_stage_robots and mujoco_stage_robots::umirobot
 #---------------------------------------------------------------------------------------------------
 include(CMakePackageConfigHelpers)
 set(CONFIG_INSTALL_DIR ${CMAKE_INSTALL_LIBDIR}/cmake/${PROJECT_NAME})
@@ -120,7 +150,18 @@ install(TARGETS ${PROJECT_NAME}
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
-install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR} PATTERN UMIRobot.h EXCLUDE)
+if(MUJOCO_STAGE_ROBOTS_BUILD_UMIROBOT)
+    install(TARGETS ${UMIROBOT_TARGET}
+        EXPORT ${PROJECT_NAME}Targets
+        LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+    )
+    install(FILES include/mujoco_stage/robots/UMIRobot.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/mujoco_stage/robots)
+    # The files too, with their license, for the programs that load a scene from a file (e.g., sas_robot_driver_mujoco)
+    install(DIRECTORY ${MODELS_DIR}/umirobot DESTINATION ${CMAKE_INSTALL_DATADIR}/${PROJECT_NAME}/models)
+endif()
 # The licenses, with the documentation: this package's (LICENSE, the LGPL-3.0, and COPYING, the
 # GPL-3.0 that it supplements)
 install(FILES LICENSE COPYING DESTINATION ${CMAKE_INSTALL_DOCDIR})

@@ -19,9 +19,15 @@ Run all of them with ctest, or some of them with: ./test_robots <name> [<name> .
 #include "mujoco_stage/robots/UnitreeB1Robot.h"
 #include "mujoco_stage/robots/UnitreeZ1Robot.h"
 #include "mujoco_stage/robots/UR3eRobot.h"
+#ifdef HAS_UMIROBOT
+#include "mujoco_stage/robots/UMIRobot.h"
+#include <mujoco/mujoco.h>
+#endif
 #include <dqrobotics/utils/DQ_Constants.h>
 #include <chrono>
 #include <cmath>
+#include <filesystem>
+#include <fstream>
 #include <functional>
 #include <iostream>
 #include <map>
@@ -696,6 +702,112 @@ static void scene_builder_ur3e()
     CHECK(height > 0.55 && height < 0.61);
 }
 
+/*********************************************
+ * UMIROBOT
+ * *******************************************/
+
+#ifdef HAS_UMIROBOT
+/**
+ * @brief An empty temporary folder, which is removed at the end.
+ */
+struct TestDirectory
+{
+    const std::filesystem::path path;
+    explicit TestDirectory(const std::string& name) : path(std::filesystem::temp_directory_path() / name)
+    {
+        std::filesystem::remove_all(path);
+        std::filesystem::create_directories(path);
+    }
+    ~TestDirectory() { std::filesystem::remove_all(path); }
+};
+
+static void umirobot()
+{
+    DQ_SerialManipulatorDH arm = UMIRobot::kinematics();
+    for (const auto& finish : {UMIRobot::FINISH::PLASTIC, UMIRobot::FINISH::METAL})
+    {
+        const RobotDescription robot = UMIRobot::description(finish);
+        CHECK(robot.joint_names.size() == 5 && arm.get_dim_configuration_space() == 5);
+        Simulator mi(HEADLESS);
+        mi.load_model(robot.model);
+        mi.reset_simulation(robot.home_keyframe);
+        const std::string& effector = robot.end_effector_sites.at(0);
+
+        // fkm(q) is the pose of the end_effector site (the angles of the XML have 6 digits)
+        std::mt19937 generator(5);
+        std::uniform_real_distribution<double> uniform(-M_PI/2, M_PI/2);
+        for (int k = 0; k < 50; k++)
+        {
+            VectorXd q(5);
+            for (int i = 0; i < 5; i++)
+                q(i) = uniform(generator);
+            mi.set_joint_positions(robot.joint_names, q);
+            CHECK(same_pose_error(arm.fkm(q), mi.get_site_pose(effector)) < 1e-5);
+        }
+
+        // With q = 0, the arm is along x
+        mi.set_joint_positions(robot.joint_names, VectorXd::Zero(5));
+        CHECK(same_pose_error(rotation(mi.get_site_pose(effector)), 0.5*(1 + i_ - j_ + k_)) < 1e-5);
+
+        // The sides of the base are along the axes: those of its mesh, by their area
+        const TestDirectory directory("mujoco_stage_robots_test_umirobot");
+        std::ofstream(directory.path / "robot.xml", std::ios::binary) << robot.model.xml;
+        for (const auto& [name, content] : robot.model.assets)
+        {
+            std::filesystem::create_directories((directory.path / name).parent_path());
+            std::ofstream(directory.path / name, std::ios::binary).write(reinterpret_cast<const char*>(content.data()), content.size());
+        }
+        char error[500] = "";
+        mjModel* m = mj_loadXML((directory.path / "robot.xml").string().c_str(), nullptr, error, sizeof(error));
+        CHECK(m != nullptr);
+        mjData* d = mj_makeData(m);
+        mj_forward(m, d);
+        double sides = 0, aligned = 0;
+        const int base = mj_name2id(m, mjOBJ_BODY, "UMIRobot_link_1");
+        for (int g = m->body_geomadr[base]; g < m->body_geomadr[base] + m->body_geomnum[base]; g++)
+        {
+            const int mesh = m->geom_dataid[g];
+            for (int f = m->mesh_faceadr[mesh]; f < m->mesh_faceadr[mesh] + m->mesh_facenum[mesh]; f++)
+            {
+                mjtNum corners[3][3], u[3], v[3], n[3];
+                for (int k = 0; k < 3; k++)
+                {
+                    const float* vertex = m->mesh_vert + 3*(m->mesh_vertadr[mesh] + m->mesh_face[3*f + k]);
+                    const mjtNum p[3] = {vertex[0], vertex[1], vertex[2]};
+                    mju_mulMatVec3(corners[k], d->geom_xmat + 9*g, p);
+                }
+                mju_sub3(u, corners[1], corners[0]);
+                mju_sub3(v, corners[2], corners[0]);
+                mju_cross(n, u, v);
+                const double area = mju_normalize3(n);
+                if (area == 0 || std::abs(n[2]) > 0.05)
+                    continue;
+                sides += area;
+                if (std::max(std::abs(n[0]), std::abs(n[1])) > std::cos(0.5*M_PI/180))
+                    aligned += area;
+            }
+        }
+        mj_deleteData(d);
+        mj_deleteModel(m);
+        CHECK(sides > 0 && aligned > 0.7*sides);
+
+        // Its actuators move it, and it can be placed in a scene
+        SceneBuilder scene;
+        const DQ x = 1 + 0.5*E_*(0.3*i_ + 0.5*k_);
+        const RobotDescription placed = scene.add_robot(robot, "umi_", x);
+        Simulator other(HEADLESS);
+        other.load_model(scene.build());
+        const VectorXd target = vec({0.3, 0.4, -0.3, 0.5, 0.2});
+        other.set_joint_target_positions(placed.joint_names, target);
+        for (int i = 0; i < 1500; i++)
+            other.trigger_next_simulation_step();
+        const VectorXd q = other.get_joint_positions(placed.joint_names);
+        CHECK((q - target).norm() < 0.06);
+        CHECK(same_pose_error(x*arm.fkm(q), other.get_site_pose(placed.end_effector_sites.at(0))) < 1e-5);
+    }
+}
+#endif
+
 int main(int argc, char** argv)
 {
     const std::map<std::string, std::function<void()>> tests_ = {
@@ -712,6 +824,9 @@ int main(int argc, char** argv)
         {"ur3e_actuators", ur3e_actuators},
         {"ur3e_kinematics", ur3e_kinematics},
         {"scene_builder_ur3e", scene_builder_ur3e},
+#ifdef HAS_UMIROBOT
+        {"umirobot", umirobot},
+#endif
     };
 
     std::vector<std::string> selected;

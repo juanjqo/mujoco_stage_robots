@@ -16,6 +16,7 @@ with MuJoCo's `simulate`).
 | Unitree B1, quadruped | [`UnitreeB1Robot`](include/mujoco_stage/robots/UnitreeB1Robot.h) | `ACTUATORS::POSITION` (default), `VELOCITY`, `TORQUE`. Sensors: an IMU (`imu_site`) and touch sensors at the feet. `arm_mount()`: where a Z1 is mounted on its back | [`models/unitree_b1`](models/unitree_b1) |
 | Unitree Z1, 6-DoF arm | [`UnitreeZ1Robot`](include/mujoco_stage/robots/UnitreeZ1Robot.h) | `GRIPPER::WITH` (default), `WITHOUT`; `ACTUATORS::POSITION` (default), `VELOCITY`, `TORQUE` for the arm (the gripper always has a position actuator) | [`models/unitree_z1`](models/unitree_z1) |
 | Universal Robots UR3e, 6-DoF arm | [`UR3eRobot`](include/mujoco_stage/robots/UR3eRobot.h) | `ACTUATORS::POSITION` (default), `VELOCITY`, `TORQUE`. Its kinematics are the DH parameters of [sas_robot_driver_ur](https://github.com/MarinhoLab/sas_robot_driver_ur), used with the real robot | [`models/universal_robots_ur3e`](models/universal_robots_ur3e) |
+| [UMIRobot](https://mmmarinho.github.io/UMIRobot/), low-cost 5-DoF arm for education, of Murilo M. Marinho | [`UMIRobot`](include/mujoco_stage/robots/UMIRobot.h), in [its own library](#umirobot) (GPL) | `FINISH::PLASTIC` (default), `METAL`. Position actuators, without gripper nor collisions | [`models/umirobot`](models/umirobot) |
 
 > [!NOTE]
 > This package was called `cpp-interface-mujoco-robots`. Version 2.0 also changes the names in the code: the classes are now in
@@ -24,7 +25,7 @@ with MuJoCo's `simulate`).
 
 ## Install
 
-Install [mujoco_stage](https://github.com/juanjqo/mujoco_stage) first. Then, from the root of this
+Install [mujoco_stage](https://github.com/juanjqo/mujoco_stage) first (2.47 or newer). Then, from the root of this
 repository:
 
 ```shell
@@ -68,6 +69,32 @@ DQ_SerialManipulatorDH arm = UnitreeZ1Robot::kinematics();
 const VectorXd q = sim.get_joint_positions(z1.joint_names);
 const DQ x = arm.fkm(q);                                             // = sim.get_site_pose("end_effector")
 ```
+
+### UMIRobot
+
+The model of the UMIRobot is under the [GPL-3.0-or-later](models/umirobot/LICENSE), so it has a library of its own: only the programs
+that link it have to follow that license when they are distributed. `-DMUJOCO_STAGE_ROBOTS_BUILD_UMIROBOT=OFF` skips it.
+
+```cmake
+target_link_libraries(${YOUR_LIBRARY} PRIVATE mujoco_stage_robots::umirobot)  # also links mujoco_stage
+```
+
+```cpp
+#include <mujoco_stage/robots/UMIRobot.h>
+
+const auto robot = scene.add_robot(UMIRobot::description(), "umirobot_");             // in plastic, with its colors
+const auto metal = scene.add_robot(UMIRobot::description(UMIRobot::FINISH::METAL), "metal_", x);  // of aluminium
+DQ_SerialManipulatorDH arm = UMIRobot::kinematics();
+```
+
+Its files are also installed, in `share/mujoco_stage_robots/models/umirobot`, for the programs that load a scene from a file
+(`scene.xml`).
+
+> [!NOTE]
+> Until its version 2.46, mujoco_stage had the UMIRobot, as `mujoco_stage::umirobot`. The header, the class and the names of the model
+> are the same: change only the package and the target of CMake.
+
+### Scenes
 
 The robots can also be placed in scenes with `SceneBuilder::add_robot()` (see mujoco_stage), several
 times and with any of their variants: their meshes are stored once. A robot can also be mounted on another one, e.g.,
@@ -131,7 +158,8 @@ arm.set_reference_frame(sim.get_base_pose(b1.floating_base)*arm_reference);  // 
 - The files of each model directory (`models/<robot>/`) are under the license in that directory: BSD-3-Clause,
   Copyright (c) 2016-2022 Unitree Robotics, for the Unitree robots, and BSD-3-Clause, from
   [Universal_Robots_ROS2_Description](https://github.com/UniversalRobots/Universal_Robots_ROS2_Description), for the
-  UR3e. These licenses are installed with the library.
+  UR3e. The UMIRobot is under the GPL-3.0-or-later, Copyright (C) 2020-2023 Murilo Marques Marinho, and so are the programs that link
+  `mujoco_stage_robots::umirobot`, when they are distributed. These licenses are installed with the library.
 - The other files of this repository (the C++ code, the tools and the documentation) are under the
   [LGPL-3.0-or-later](LICENSE), which supplements the [GPL-3.0](COPYING).
 - The installation includes all these licenses, in `share/doc/mujoco_stage_robots`.

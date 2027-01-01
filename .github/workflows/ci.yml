@@ -81,3 +81,6 @@ jobs:
           test -f ${{ env.PREFIX }}/lib/cmake/mujoco_stage_robots/mujoco_stage_robotsConfig.cmake
           test -f ${{ env.PREFIX }}/share/doc/mujoco_stage_robots/LICENSE
           test -f ${{ env.PREFIX }}/share/doc/mujoco_stage_robots/models/unitree_b1/LICENSE
+          test -f ${{ env.PREFIX }}/lib/libmujoco_stage_robots_umirobot.so
+          test -f ${{ env.PREFIX }}/share/mujoco_stage_robots/models/umirobot/LICENSE
+          test -f ${{ env.PREFIX }}/share/mujoco_stage_robots/models/umirobot/scene.xml
